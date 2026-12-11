@@ -1,0 +1,14 @@
+{
+  "name": "software-factory",
+  "description": "Software factory for Claude Code: BMAD Method planning plus unattended builds, with a benchmark harness.",
+  "owner": {
+    "name": "SDOsmany"
+  },
+  "plugins": [
+    {
+      "name": "software-factory",
+      "source": "./plugin",
+      "description": "Agent-run software factory on the BMAD Method: one idea interview, then unattended planning, building and review."
+    }
+  ]
+}

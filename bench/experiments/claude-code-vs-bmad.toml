@@ -1,0 +1,50 @@
+# Experiment 1: does adding the BMAD Method to Claude Code help?
+#
+# Two arms that differ in exactly one thing: whether BMAD plans and runs the
+# build. Everything under [constants] is identical for both. See
+# docs/benchmarking.md for why each choice is here.
+
+name = "claude-code-vs-bmad"
+
+question = """
+Given the same product brief, the same model and the same time limit, does
+Claude Code with the BMAD Method build software that passes more hidden
+acceptance tests than plain Claude Code, and what does it cost in tokens and time?
+"""
+
+# Written BEFORE running, so the result can't quietly move the goalposts.
+# Prior work (a 2026 practitioner study, 50 tickets) found spec-driven
+# frameworks helped on medium and large features but not on small ones.
+hypothesis = """
+BMAD scores higher on the medium and large tasks and about the same on the
+small ones. It uses more tokens and more time on every task.
+"""
+
+primary_metric = "score"   # share of hidden tests passed, 0 to 1
+repeats = 5                # runs per task per arm; agents are random
+tasks = ["*"]              # every task in bench/tasks
+
+[constants]
+model = "anthropic/claude-opus-5-5"
+effort = "high"
+claude_code_version = "2.1.341"
+n_concurrent = 2           # trials in parallel; lower it if you hit usage limits
+timeout_multiplier = 1.0   # each task.toml sets the time limit; same for both arms
+disable_web = true         # neither arm may search the web
+
+[[arms]]
+name = "claude-code"
+agent = "claude-code"
+description = "Plain Claude Code. The brief is the whole prompt."
+
+[[arms]]
+name = "bmad"
+agent = "factory"
+description = "Claude Code + BMAD Method v7: headless planning (PRD, architecture, tickets), then bmad-loop builds, reviews and verifies each ticket."
+
+# factory.toml overrides for this arm.
+[arms.factory.loop]
+# Worktrees add moving parts that a plain session doesn't have; run in place
+# and roll back failed attempts instead.
+isolation = "none"
+rollback_on_failure = true

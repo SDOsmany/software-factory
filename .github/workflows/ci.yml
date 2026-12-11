@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --group dev pytest -q
+      - run: python3 bench/tools/sync_shared.py --check
+
+  # Every task's reference solution must pass its hidden tests, and an empty
+  # attempt must fail them, in the same Docker setup the benchmark uses.
+  tasks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: reference solutions score 1.0
+        run: |
+          uv run --extra bench harbor run -p bench/tasks -a oracle -n 3 -o /tmp/jobs --job-name oracle --yes --quiet
+          uv run python - <<'PY'
+          import json, pathlib, sys
+          bad = []
+          for r in pathlib.Path("/tmp/jobs/oracle").glob("*/result.json"):
+              d = json.loads(r.read_text())
+              reward = ((d.get("verifier_result") or {}).get("rewards") or {}).get("reward", 0)
+              if reward < 1.0:
+                  bad.append((d["task_name"], reward))
+          print("failures:", bad)
+          sys.exit(1 if bad else 0)
+          PY
+      - name: empty attempts score 0
+        run: |
+          uv run --extra bench harbor run -p bench/tasks -a nop -n 3 -o /tmp/jobs --job-name nop --yes --quiet
+          uv run python - <<'PY'
+          import json, pathlib, sys
+          bad = []
+          for r in pathlib.Path("/tmp/jobs/nop").glob("*/result.json"):
+              d = json.loads(r.read_text())
+              reward = ((d.get("verifier_result") or {}).get("rewards") or {}).get("reward", 0)
+              if reward > 0:
+                  bad.append((d["task_name"], reward))
+          print("non-zero:", bad)
+          sys.exit(1 if bad else 0)
+          PY
